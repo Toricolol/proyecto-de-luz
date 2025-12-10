@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "191837574558",
+    "firebase_url": "https://luminosidadapp-default-rtdb.firebaseio.com",
+    "project_id": "luminosidadapp",
+    "storage_bucket": "luminosidadapp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:191837574558:android:b2f5b9d9a6de6f119ab28f",
+        "android_client_info": {
+          "package_name": "com.example.luminosidadapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyChrCNIJoJKDzY2MH4zumwE3awlKDZFFg8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
