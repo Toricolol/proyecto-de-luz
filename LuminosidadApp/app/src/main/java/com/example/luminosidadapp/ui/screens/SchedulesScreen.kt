@@ -1,8 +1,7 @@
+
 package com.example.luminosidadapp.ui.screens
 
-import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,179 +9,126 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.example.luminosidadapp.data.model.Schedule
+import androidx.navigation.NavController
 import com.example.luminosidadapp.data.repository.FirebaseRepository
-import java.util.Calendar
-import java.util.UUID
-
-@Composable
-fun SchedulesScreen(repository: FirebaseRepository) {
-    val schedules by repository.getSchedulesFlow().collectAsState(initial = emptyList())
-    var showDialog by remember { mutableStateOf(false) }
-
-    Scaffold(
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = "Añadir Horario")
-            }
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(16.dp)
-        ) {
-            Text("Horarios Programados", style = MaterialTheme.typography.headlineSmall)
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (schedules.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No hay horarios programados.")
-                }
-            } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(schedules.sortedBy { it.hour * 60 + it.minute }, key = { it.id }) { schedule ->
-                        ScheduleItem(
-                            schedule = schedule,
-                            onDelete = { repository.deleteSchedule(schedule.id) },
-                            onToggle = { updatedSchedule -> repository.addSchedule(updatedSchedule) } // addSchedule también actualiza
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    if (showDialog) {
-        AddScheduleDialog(
-            onDismiss = { showDialog = false },
-            onConfirm = { hour, minute, action ->
-                val newSchedule = Schedule(
-                    id = UUID.randomUUID().toString(),
-                    hour = hour,
-                    minute = minute,
-                    action = action,
-                    isEnabled = true
-                )
-                repository.addSchedule(newSchedule)
-                showDialog = false
-            }
-        )
-    }
-}
-
-@Composable
-fun ScheduleItem(
-    schedule: Schedule,
-    onDelete: () -> Unit,
-    onToggle: (Schedule) -> Unit
-) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column {
-                Text(
-                    text = String.format("%02d:%02d", schedule.hour, schedule.minute),
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Text(
-                    text = if (schedule.action == "ON") "Encender" else "Apagar",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (schedule.action == "ON") Color(0xFF34C759) else MaterialTheme.colorScheme.error
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(
-                    checked = schedule.isEnabled,
-                    onCheckedChange = { isChecked ->
-                        onToggle(schedule.copy(isEnabled = isChecked))
-                    }
-                )
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "Eliminar Horario", tint = MaterialTheme.colorScheme.error)
-                }
-            }
-        }
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddScheduleDialog(
-    onDismiss: () -> Unit,
-    onConfirm: (hour: Int, minute: Int, action: String) -> Unit
-) {
-    val context = LocalContext.current
-    val calendar = Calendar.getInstance()
-    var hour by remember { mutableIntStateOf(calendar.get(Calendar.HOUR_OF_DAY)) }
-    var minute by remember { mutableIntStateOf(calendar.get(Calendar.MINUTE)) }
-    var action by remember { mutableStateOf("ON") } // "ON" or "OFF"
+fun SchedulesScreen(firebaseRepository: FirebaseRepository, navController: NavController) {
 
-    val timePickerDialog = TimePickerDialog(
-        context,
-        { _, selectedHour, selectedMinute ->
-            hour = selectedHour
-            minute = selectedMinute
-        },
-        hour,
-        minute,
-        true // Formato 24h
-    )
+    var showStartTimePicker by remember { mutableStateOf(false) }
+    var showEndTimePicker by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Añadir Horario") },
-        text = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Button(onClick = { timePickerDialog.show() }) {
-                    Text(String.format("Seleccionar Hora: %02d:%02d", hour, minute))
+    val startTimeState = rememberTimePickerState(initialHour = 18, initialMinute = 0, is24Hour = true)
+    val endTimeState = rememberTimePickerState(initialHour = 6, initialMinute = 0, is24Hour = true)
+
+    val formattedStartTime = remember(startTimeState.hour, startTimeState.minute) {
+        String.format("%02d:%02d", startTimeState.hour, startTimeState.minute)
+    }
+    val formattedEndTime = remember(endTimeState.hour, endTimeState.minute) {
+        String.format("%02d:%02d", endTimeState.hour, endTimeState.minute)
+    }
+
+
+    if (showStartTimePicker) {
+        AlertDialog(
+            onDismissRequest = { showStartTimePicker = false },
+            title = { Text("Seleccionar hora de encendido") },
+            text = {
+                TimePicker(state = startTimeState)
+            },
+            confirmButton = {
+                Button(onClick = { showStartTimePicker = false }) {
+                    Text("Aceptar")
                 }
-                Spacer(modifier = Modifier.height(16.dp))
-                SingleChoiceSegmentedButtonRow {
-                    SegmentedButton(
-                        shape = RoundedCornerShape(50),
-                        onClick = { action = "ON" },
-                        selected = action == "ON"
-                    ) {
-                        Text("Encender")
-                    }
-                    SegmentedButton(
-                        shape = RoundedCornerShape(50),
-                        onClick = { action = "OFF" },
-                        selected = action == "OFF"
-                    ) {
-                        Text("Apagar")
-                    }
+            },
+            dismissButton = {
+                Button(onClick = { showStartTimePicker = false }) {
+                    Text("Cancelar")
                 }
             }
-        },
-        confirmButton = {
-            Button(onClick = { onConfirm(hour, minute, action) }) {
-                Text("Confirmar")
+        )
+    }
+
+    if (showEndTimePicker) {
+        AlertDialog(
+            onDismissRequest = { showEndTimePicker = false },
+            title = { Text("Seleccionar hora de apagado") },
+            text = {
+                TimePicker(state = endTimeState)
+            },
+            confirmButton = {
+                Button(onClick = { showEndTimePicker = false }) {
+                    Text("Aceptar")
+                }
+            },
+            dismissButton = {
+                Button(onClick = { showEndTimePicker = false }) {
+                    Text("Cancelar")
+                }
             }
-        },
-        dismissButton = {
-            Button(onClick = onDismiss) {
-                Text("Cancelar")
+        )
+    }
+
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(text = "Programar Horarios", style = MaterialTheme.typography.headlineMedium)
+        Spacer(modifier = Modifier.height(32.dp))
+
+        // Start Time
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Hora de encendido:")
+            Button(onClick = { showStartTimePicker = true }) {
+                Text(text = formattedStartTime)
             }
         }
-    )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // End Time
+         Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Hora de apagado:")
+            Button(onClick = { showEndTimePicker = true }) {
+                Text(text = formattedEndTime)
+            }
+        }
+
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        Button(onClick = {
+            // firebaseRepository.saveSchedule(formattedStartTime, formattedEndTime)
+        }) {
+            Text("Guardar Horario")
+        }
+    }
 }

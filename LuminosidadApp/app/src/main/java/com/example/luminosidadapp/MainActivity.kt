@@ -1,3 +1,4 @@
+
 package com.example.luminosidadapp
 
 import android.os.Bundle
@@ -9,7 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import com.example.luminosidadapp.data.repository.FirebaseRepository
-import com.example.luminosidadapp.ui.screens.MainScreen
+import com.example.luminosidadapp.ui.navigation.AppNavigation
 import com.example.luminosidadapp.ui.theme.LuminosidadAppTheme
 
 class MainActivity : ComponentActivity() {
@@ -35,7 +36,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    MainScreen(firebaseRepository)
+                    AppNavigation(firebaseRepository)
                 }
             }
         }
