@@ -1,3 +1,12 @@
 <resources>
     <string name="app_name">Luminosidad App</string>
+    <string name="light_intensity_label">Intensidad de la Luz</string>
+    <string name="lights_control_label">Control de Luces</string>
+    <string name="red_light_label">Luz Roja</string>
+    <string name="green_light_label">Luz Verde</string>
+    <string name="ambient_light_label">Luz Ambiental</string>
+    <string name="intensity_percentage">%1$d%%</string>
+    <string name="ambient_light_value">%1$d lux</string>
+    <string name="automatic_mode">Modo Automático</string>
+    <string name="manual_mode">Modo Manual</string>
 </resources>

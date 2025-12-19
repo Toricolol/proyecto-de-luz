@@ -4,7 +4,6 @@ package com.example.luminosidadapp.ui.screens
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,14 +26,12 @@ import com.example.luminosidadapp.data.repository.FirebaseRepository
 
 sealed class Screen(val route: String, val label: String, val icon: ImageVector) {
     object Control : Screen("control", "Control", Icons.Outlined.Tune)
-    object Automatic : Screen("automatic", "Automático", Icons.Outlined.AutoAwesome)
     object Schedules : Screen("schedules", "Horarios", Icons.Outlined.Schedule)
     object History : Screen("history", "Historial", Icons.Outlined.History)
 }
 
 private val navigationItems = listOf(
     Screen.Control,
-    Screen.Automatic,
     Screen.Schedules,
     Screen.History
 )
@@ -73,10 +70,9 @@ fun MainScreen(repository: FirebaseRepository) {
             startDestination = Screen.Control.route,
             modifier = Modifier.padding(innerPadding)
         ) {
-            composable(Screen.Control.route) { ControlScreen(firebaseRepository = repository, navController = navController) }
-            composable(Screen.Automatic.route) { AutomaticScreen(firebaseRepository = repository, navController = navController) }
-            composable(Screen.Schedules.route) { SchedulesScreen(firebaseRepository = repository, navController = navController) }
-            composable(Screen.History.route) { HistoryScreen(firebaseRepository = repository, navController = navController) }
+            composable(Screen.Control.route) { ControlScreen(firebaseRepository = repository) }
+            composable(Screen.Schedules.route) { SchedulesScreen(firebaseRepository = repository) }
+            composable(Screen.History.route) { HistoryScreen(firebaseRepository = repository) }
         }
     }
 }

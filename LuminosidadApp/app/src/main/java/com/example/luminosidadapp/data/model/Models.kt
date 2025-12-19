@@ -12,10 +12,11 @@ data class LightData(
 // Contiene todos los ajustes de control actuales
 @IgnoreExtraProperties
 data class ControlData(
-    val isLedOn: Boolean = false,               // Estado del LED (encendido/apagado)
-    val threshold: Int = 500,                   // Umbral para el modo automático
-    val mode: String = "manual",              // "manual" o "auto"
-    val lightColor: String = "#FFFFFF"      // Color de la luz en formato hexadecimal
+    val isRedLedOn: Boolean = false,    // Estado del LED rojo
+    val isGreenLedOn: Boolean = false,  // Estado del LED verde
+    val intensity: Float = 0.5f,        // Intensidad de las luces (0.0 a 1.0)
+    val threshold: Int = 500,           // Umbral para el modo automático
+    val mode: String = "manual"       // "manual" o "auto"
 )
 
 // Representa un horario programado
@@ -24,7 +25,7 @@ data class Schedule(
     val id: String = "",
     val hour: Int = 0,
     val minute: Int = 0,
-    val action: String = "ON", // "ON" o "OFF"
+    val action: String = "on", // "on" o "off"
     val isEnabled: Boolean = true
 )
 

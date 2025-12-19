@@ -22,7 +22,6 @@ class MainActivity : ComponentActivity() {
 
         Log.d("MainActivity", "Iniciando aplicación...")
 
-        // Inicializar Firebase Repository
         try {
             firebaseRepository = FirebaseRepository()
             Log.d("MainActivity", "Firebase Repository inicializado")
@@ -36,7 +35,8 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    AppNavigation(firebaseRepository)
+                    // Llama al nuevo sistema de navegación que controla el flujo de la app
+                    AppNavigation(firebaseRepository = firebaseRepository)
                 }
             }
         }

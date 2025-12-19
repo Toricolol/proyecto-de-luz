@@ -5,6 +5,8 @@ import com.example.luminosidadapp.data.model.ActionHistory
 import com.example.luminosidadapp.data.model.ControlData
 import com.example.luminosidadapp.data.model.LightData
 import com.example.luminosidadapp.data.model.Schedule
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
@@ -12,42 +14,88 @@ import com.google.firebase.database.ValueEventListener
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
 import java.util.UUID
 
 class FirebaseRepository {
 
-    // Inicializa la instancia de Firebase Database con la URL específica de tu proyecto.
     private val database = FirebaseDatabase.getInstance("https://luminosidadapp-default-rtdb.firebaseio.com/")
+    private val auth: FirebaseAuth = FirebaseAuth.getInstance()
 
-    // Referencias a los nodos principales en la base de datos de Firebase.
     private val lightDataRef = database.getReference("lightData")
     private val controlRef = database.getReference("control")
     private val schedulesRef = database.getReference("schedules")
-    private val lightHistoryRef = database.getReference("lightHistory")
     private val actionHistoryRef = database.getReference("actionHistory")
 
-    // --- FLujos de Datos (Lectura en Tiempo Real) ---
+    // --- Funciones de Autenticación ---
+
+    fun getCurrentUser(): FirebaseUser? {
+        return auth.currentUser
+    }
+
+    suspend fun loginUser(email: String, password: String): FirebaseUser? {
+        return try {
+            val result = auth.signInWithEmailAndPassword(email, password).await()
+            result.user
+        } catch (e: Exception) {
+            Log.e("FirebaseRepo", "Error al iniciar sesión", e)
+            null
+        }
+    }
+
+    suspend fun registerUser(email: String, password: String): FirebaseUser? {
+        return try {
+            val result = auth.createUserWithEmailAndPassword(email, password).await()
+            result.user
+        } catch (e: Exception) {
+            Log.e("FirebaseRepo", "Error al registrar usuario", e)
+            null
+        }
+    }
+
+    fun logoutUser() {
+        auth.signOut()
+    }
+
+    // --- Flujos de Datos ---
 
     fun getLightDataFlow(): Flow<LightData> = callbackFlow {
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 val lightData = snapshot.getValue(LightData::class.java) ?: LightData()
-                trySend(lightData) // Envía los datos al flujo
+                trySend(lightData)
             }
 
             override fun onCancelled(error: DatabaseError) {
                 Log.e("FirebaseRepo", "Error al leer lightData: ", error.toException())
-                close(error.toException()) // Cierra el flujo en caso de error
+                close(error.toException())
             }
         }
         lightDataRef.addValueEventListener(listener)
-        awaitClose { lightDataRef.removeEventListener(listener) } // Limpia el listener al cerrar el flujo
+        awaitClose { lightDataRef.removeEventListener(listener) }
+    }
+
+    fun getAmbientLight(): Flow<Int> {
+        return getLightDataFlow().map { it.value }
     }
 
     fun getControlDataFlow(): Flow<ControlData> = callbackFlow {
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val controlData = snapshot.getValue(ControlData::class.java) ?: ControlData()
+                if (!snapshot.exists()) {
+                    val defaultData = ControlData()
+                    controlRef.setValue(defaultData) 
+                    trySend(defaultData)
+                    return
+                }
+                val controlData = ControlData(
+                    isRedLedOn = snapshot.child("isRedLedOn").getValue(Boolean::class.java) ?: false,
+                    isGreenLedOn = snapshot.child("isGreenLedOn").getValue(Boolean::class.java) ?: false,
+                    intensity = (snapshot.child("intensity").value as? Number)?.toFloat() ?: 0.5f,
+                    threshold = (snapshot.child("threshold").value as? Number)?.toInt() ?: 500,
+                    mode = snapshot.child("mode").getValue(String::class.java) ?: "manual"
+                )
                 trySend(controlData)
             }
 
@@ -63,8 +111,8 @@ class FirebaseRepository {
     fun getSchedulesFlow(): Flow<List<Schedule>> = callbackFlow {
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val schedules = snapshot.children.mapNotNull { it.getValue(Schedule::class.java) }
-                trySend(schedules)
+                val schedulesList = snapshot.children.mapNotNull { it.getValue(Schedule::class.java) }
+                trySend(schedulesList)
             }
 
             override fun onCancelled(error: DatabaseError) {
@@ -74,18 +122,6 @@ class FirebaseRepository {
         }
         schedulesRef.addValueEventListener(listener)
         awaitClose { schedulesRef.removeEventListener(listener) }
-    }
-    
-    fun getLightHistoryFlow(): Flow<List<LightData>> = callbackFlow {
-        val listener = object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val history = snapshot.children.mapNotNull { it.getValue(LightData::class.java) }
-                trySend(history)
-            }
-            override fun onCancelled(error: DatabaseError) { close(error.toException()) }
-        }
-        lightHistoryRef.limitToLast(100).addValueEventListener(listener)
-        awaitClose { lightHistoryRef.removeEventListener(listener) }
     }
 
     fun getActionHistoryFlow(): Flow<List<ActionHistory>> = callbackFlow {
@@ -100,17 +136,21 @@ class FirebaseRepository {
         awaitClose { actionHistoryRef.removeEventListener(listener) }
     }
 
-
     // --- Funciones de Escritura ---
 
-    fun setLedStatus(isOn: Boolean) {
-        controlRef.child("isLedOn").setValue(isOn)
-        logAction(if (isOn) "Luz encendida manualmente" else "Luz apagada manualmente")
+    fun setRedLedStatus(isOn: Boolean) {
+        controlRef.child("isRedLedOn").setValue(isOn)
+        logAction(if (isOn) "Luz Roja encendida" else "Luz Roja apagada")
     }
 
-    fun setThreshold(threshold: Int) {
-        controlRef.child("threshold").setValue(threshold)
-        logAction("Umbral de luz cambiado a: $threshold lx")
+    fun setGreenLedStatus(isOn: Boolean) {
+        controlRef.child("isGreenLedOn").setValue(isOn)
+        logAction(if (isOn) "Luz Verde encendida" else "Luz Verde apagada")
+    }
+
+    fun setIntensity(intensity: Float) {
+        controlRef.child("intensity").setValue(intensity)
+        logAction("Intensidad cambiada a: ${(intensity * 100).toInt()}%")
     }
 
     fun setControlMode(mode: String) {
@@ -118,11 +158,6 @@ class FirebaseRepository {
         logAction("Modo cambiado a: ${mode.replaceFirstChar { it.titlecase() }}")
     }
 
-    fun setLightColor(color: String) {
-        controlRef.child("lightColor").setValue(color)
-        logAction("Color de luz cambiado a: $color")
-    }
-    
     fun addSchedule(schedule: Schedule) {
         schedulesRef.child(schedule.id).setValue(schedule)
         logAction("Horario añadido/actualizado: ${schedule.action} a las ${schedule.hour}:${schedule.minute}")
@@ -132,12 +167,13 @@ class FirebaseRepository {
         schedulesRef.child(scheduleId).removeValue()
         logAction("Horario eliminado")
     }
-    
+
     private fun logAction(actionDescription: String) {
+        val user = getCurrentUser()?.email ?: "Sistema"
         val id = actionHistoryRef.push().key ?: UUID.randomUUID().toString()
         val action = ActionHistory(
             id = id,
-            action = actionDescription,
+            action = "$actionDescription (por $user)",
             timestamp = System.currentTimeMillis()
         )
         actionHistoryRef.child(id).setValue(action)
